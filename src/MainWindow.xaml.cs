@@ -766,9 +766,17 @@ public partial class MainWindow : Window
         dock.VoiceReleased += () => Voice_Up(dock, EventArgs.Empty);
         dock.LanguageRequested += () => Lang_Click(dock, new RoutedEventArgs());
         dock.VaultRequested += () => Vault_Click(dock, new RoutedEventArgs());
-        var backspace = _keys.First(k => k.Def.Scan == 14).Def;
-        dock.BackspacePressed += () => PressKey(backspace);
-        dock.BackspaceReleased += () => Key_Up(dock, EventArgs.Empty);
+        var keys = new Dictionary<string, KeyDef>
+        {
+            ["Back"] = _keys.First(k => k.Def.Scan == 14).Def,
+            ["Left"] = _keys.First(k => k.Def.Vk == 0x25).Def,
+            ["Up"] = _keys.First(k => k.Def.Vk == 0x26).Def,
+            ["Down"] = _keys.First(k => k.Def.Vk == 0x28).Def,
+            ["Right"] = _keys.First(k => k.Def.Vk == 0x27).Def,
+            ["PrtSc"] = _keys.First(k => k.Def.Vk == 0x2C).Def,
+        };
+        dock.KeyPressed += name => PressKey(keys[name]);
+        dock.KeyReleased += () => Key_Up(dock, EventArgs.Empty);
         dock.OffsetChanged += offset => _settings.DockOffsets[side] = offset;
         dock.Closed += (_, _) => { if (_dock == dock) _dock = null; };
         _dock = dock;

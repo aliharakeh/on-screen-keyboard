@@ -21,8 +21,9 @@ public partial class DockWindow : Window
     public event Action? VoiceReleased;
     public event Action? LanguageRequested;
     public event Action? VaultRequested;
-    public event Action? BackspacePressed;
-    public event Action? BackspaceReleased;
+    /// <summary>Raised when a key button is pressed, with the key's name (Back, Left, Up, Down, Right, PrtSc).</summary>
+    public event Action<string>? KeyPressed;
+    public event Action? KeyReleased;
     /// <summary>Raised after a drag with the new position along the edge (0 = start, 1 = end).</summary>
     public event Action<double>? OffsetChanged;
 
@@ -138,6 +139,6 @@ public partial class DockWindow : Window
     private void Voice_Up(object sender, EventArgs e) => VoiceReleased?.Invoke();
     private void Lang_Click(object sender, RoutedEventArgs e) => LanguageRequested?.Invoke();
     private void Vault_Click(object sender, RoutedEventArgs e) => VaultRequested?.Invoke();
-    private void Backspace_Down(object sender, MouseButtonEventArgs e) => BackspacePressed?.Invoke();
-    private void Backspace_Up(object sender, EventArgs e) => BackspaceReleased?.Invoke();
+    private void Key_Down(object sender, MouseButtonEventArgs e) => KeyPressed?.Invoke((string)((Button)sender).Tag);
+    private void Key_Up(object sender, EventArgs e) => KeyReleased?.Invoke();
 }

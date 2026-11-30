@@ -108,7 +108,7 @@ public static class KeyboardLayouts
         Fixed("Space", 57, 4.75, "مسافة", repeat: true),
         Fixed("Alt", 56, 1.25, kind: KeyKind.Alt),
         Fixed("Ctrl", 29, 1.25, kind: KeyKind.Ctrl),
-        Vk("◄", 0x25, 1), Vk("▲", 0x26, 1), Vk("▼", 0x28, 1), Vk("►", 0x27, 1),
+        Vk("◀", 0x25, 1), Vk("▲", 0x26, 1), Vk("▼", 0x28, 1), Vk("▶", 0x27, 1),
     ];
 
     public static List<KeyDef> NavRow() =>

@@ -10,6 +10,12 @@
             <Setter Property="Height" Value="34"/>
             <Setter Property="FontSize" Value="15"/>
         </Style>
+        <!-- Buttons that press a keyboard key; Tag names the key. -->
+        <Style x:Key="DockKey" TargetType="Button" BasedOn="{StaticResource DockButton}">
+            <EventSetter Event="PreviewMouseLeftButtonDown" Handler="Key_Down"/>
+            <EventSetter Event="PreviewMouseLeftButtonUp" Handler="Key_Up"/>
+            <EventSetter Event="LostMouseCapture" Handler="Key_Up"/>
+        </Style>
     </Window.Resources>
     <Border x:Name="Frame" Background="#FF2B2B2B" BorderBrush="#FF555555" Padding="3">
         <StackPanel x:Name="Bar">
@@ -27,9 +33,18 @@
                     ToolTip="Switch input language (Win+Space)" AutomationProperties.Name="Switch input language" Click="Lang_Click"/>
             <Button Content="Vault" Style="{StaticResource DockButton}" FontSize="12" ToolTip="Open the vault"
                     AutomationProperties.Name="Open vault" Click="Vault_Click"/>
-            <Button Content="⌫" Style="{StaticResource DockButton}" FontSize="18" ToolTip="Backspace (hold to repeat)"
-                    AutomationProperties.Name="Backspace"
-                    PreviewMouseLeftButtonDown="Backspace_Down" PreviewMouseLeftButtonUp="Backspace_Up" LostMouseCapture="Backspace_Up"/>
+            <Button Content="⌫" Tag="Back" Style="{StaticResource DockKey}" FontSize="18" ToolTip="Backspace (hold to repeat)"
+                    AutomationProperties.Name="Backspace"/>
+            <Button Content="◀" Tag="Left" Style="{StaticResource DockKey}" ToolTip="Left arrow (hold to repeat)"
+                    AutomationProperties.Name="Left arrow"/>
+            <Button Content="▲" Tag="Up" Style="{StaticResource DockKey}" ToolTip="Up arrow (hold to repeat)"
+                    AutomationProperties.Name="Up arrow"/>
+            <Button Content="▼" Tag="Down" Style="{StaticResource DockKey}" ToolTip="Down arrow (hold to repeat)"
+                    AutomationProperties.Name="Down arrow"/>
+            <Button Content="▶" Tag="Right" Style="{StaticResource DockKey}" ToolTip="Right arrow (hold to repeat)"
+                    AutomationProperties.Name="Right arrow"/>
+            <Button Content="PrtSc" Tag="PrtSc" Style="{StaticResource DockKey}" FontSize="11" ToolTip="Print Screen"
+                    AutomationProperties.Name="Print Screen"/>
         </StackPanel>
     </Border>
 </Window>
