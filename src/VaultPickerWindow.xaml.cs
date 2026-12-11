@@ -91,7 +91,7 @@ public partial class VaultPickerWindow : Window
                 return;
             }
             BeforeInsert?.Invoke();
-            if (!TypeText(item.Value))
+            if (!TextInserter.Paste(item.Value))
             {
                 Activate();
                 Status.Text = "Windows could not insert all the text. Check your app before retrying. Apps running as administrator may block insertion.";

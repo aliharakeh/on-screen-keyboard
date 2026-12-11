@@ -129,6 +129,27 @@ internal static class NativeMethods
         SendInput(1, [input], Marshal.SizeOf<INPUT>());
     }
 
+    public const ushort VK_CONTROL = 0x11;
+    public const ushort VK_V = 0x56;
+
+    [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
+
+    /// <summary>Sends Ctrl+V as one atomic batch so no other input can slip between the keys.</summary>
+    public static bool SendPasteShortcut()
+    {
+        INPUT Key(ushort vk, uint flags) => new()
+        {
+            type = INPUT_KEYBOARD,
+            u = { ki = { wVk = vk, wScan = (ushort)MapVirtualKey(vk, 0), dwFlags = flags } }
+        };
+        INPUT[] inputs =
+        [
+            Key(VK_CONTROL, 0), Key(VK_V, 0),
+            Key(VK_V, KEYEVENTF_KEYUP), Key(VK_CONTROL, KEYEVENTF_KEYUP),
+        ];
+        return SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>()) == inputs.Length;
+    }
+
     /// <summary>Types arbitrary text (any language) into the focused window as Unicode keystrokes.</summary>
     public static bool TypeText(string text)
     {

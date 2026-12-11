@@ -373,7 +373,12 @@ public partial class MainWindow : Window
     {
         var item = (VaultItem)((Button)sender).Tag;
         ReleaseHeld();
-        ReplaceTyped(_word.Length, item.Value);
+        for (int i = 0; i < _word.Length; i++)
+        {
+            SendKey(VK_BACK, 0, 0);
+            SendKey(VK_BACK, 0, KEYEVENTF_KEYUP);
+        }
+        TextInserter.Paste(item.Value);
         ResetWord();
     }
 
