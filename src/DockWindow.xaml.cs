@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media.Animation;
 
@@ -139,6 +140,60 @@ public partial class DockWindow : Window
     private void Voice_Up(object sender, EventArgs e) => VoiceReleased?.Invoke();
     private void Lang_Click(object sender, RoutedEventArgs e) => LanguageRequested?.Invoke();
     private void Vault_Click(object sender, RoutedEventArgs e) => VaultRequested?.Invoke();
+    private void Ai_Click(object sender, RoutedEventArgs e) => AiRequested?.Invoke();
+    private void AiResult_Click(object sender, RoutedEventArgs e) => AiResultClicked?.Invoke();
+    private void AiDismiss_Click(object sender, RoutedEventArgs e) => AiResultDismissed?.Invoke();
+
+    // ---- AI voice ---------------------------------------------------------------
+
+    public event Action? AiRequested;
+    public event Action? AiResultClicked;
+    public event Action? AiResultDismissed;
+
+    public void SetAiButton(string content, string tooltip, System.Windows.Media.Brush background)
+    {
+        AiButton.Content = content;
+        AiButton.ToolTip = tooltip;
+        AiButton.Background = background;
+    }
+
+    /// <summary>Shows the AI answer (or status) beside the toolbar; null hides it.</summary>
+    public void SetAiResult(string? label, string? tooltip, System.Windows.Media.Brush background)
+    {
+        if (label == null)
+        {
+            AiPopup.IsOpen = false;
+            return;
+        }
+        AiResultText.Text = label;
+        AiResultButton.ToolTip = tooltip;
+        AiResultButton.Background = background;
+        AiPopup.Placement = _side switch
+        {
+            DockSide.Left => PlacementMode.Right,
+            DockSide.Top => PlacementMode.Bottom,
+            DockSide.Right => PlacementMode.Left,
+            _ => PlacementMode.Top,
+        };
+        AiPopup.IsOpen = true;
+        // WPF popups do not follow their window when it moves.
+        AiPopup.HorizontalOffset += 1;
+        AiPopup.HorizontalOffset -= 1;
+    }
+
+    protected override void OnLocationChanged(EventArgs e)
+    {
+        base.OnLocationChanged(e);
+        if (!AiPopup.IsOpen) return;
+        AiPopup.HorizontalOffset += 1;
+        AiPopup.HorizontalOffset -= 1;
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        AiPopup.IsOpen = false;
+        base.OnClosed(e);
+    }
     private void Key_Down(object sender, MouseButtonEventArgs e) => KeyPressed?.Invoke((string)((Button)sender).Tag);
     private void Key_Up(object sender, EventArgs e) => KeyReleased?.Invoke();
 }

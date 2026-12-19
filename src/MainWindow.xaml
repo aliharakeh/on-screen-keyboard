@@ -33,6 +33,8 @@
                 <Button x:Name="VoiceButton" DockPanel.Dock="Left" Content="🎤" Style="{StaticResource KeyStyle}" FontSize="15"
                         Width="38" Height="26" Margin="0,0,10,0" AutomationProperties.Name="Voice typing"
                         PreviewMouseLeftButtonDown="Voice_Down" PreviewMouseLeftButtonUp="Voice_Up" LostMouseCapture="Voice_Up"/>
+                <Button x:Name="AiButton" DockPanel.Dock="Left" Content="✨" Style="{StaticResource KeyStyle}" FontSize="15"
+                        Width="38" Height="26" Margin="0,0,10,0" AutomationProperties.Name="AI voice" Click="Ai_Click"/>
                 <TextBlock x:Name="WordText" Text="On-Screen Keyboard" Foreground="#FFAAAAAA" FontSize="16"
                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
@@ -92,6 +94,8 @@
                     <TextBlock Text="Voice typing" Foreground="#FFCCCCCC" Margin="0,14,0,6"/>
                     <Button x:Name="VoiceShortcutButton" Style="{StaticResource KeyStyle}" FontSize="13" Padding="10,5" Margin="3"
                             ToolTip="Change the shortcut the 🎤 button sends" Click="VoiceShortcut_Click"/>
+                    <Button x:Name="AiSettingsButton" Style="{StaticResource KeyStyle}" FontSize="13" Padding="10,5" Margin="3"
+                            ToolTip="Choose the opencode model and instructions the ✨ button uses" Click="AiSettings_Click"/>
                 </StackPanel>
             </Border>
         </Popup>

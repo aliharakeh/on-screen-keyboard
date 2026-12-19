@@ -17,6 +17,20 @@
             <EventSetter Event="LostMouseCapture" Handler="Key_Up"/>
         </Style>
     </Window.Resources>
+    <Grid>
+    <!-- AI voice answer, shown beside the toolbar on the side away from the screen edge. -->
+    <Popup x:Name="AiPopup" PlacementTarget="{Binding ElementName=Frame}" StaysOpen="True" AllowsTransparency="True" Focusable="False">
+        <Border Background="#FF252525" BorderBrush="#FF555555" BorderThickness="1" CornerRadius="6" Padding="6,4" Margin="4">
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="AiResultButton" Style="{StaticResource KeyStyle}" FontSize="14" Padding="12,3" MaxWidth="420"
+                        Background="#FF7B4FD6" Click="AiResult_Click">
+                    <TextBlock x:Name="AiResultText" TextTrimming="CharacterEllipsis"/>
+                </Button>
+                <Button Content="✕" Style="{StaticResource KeyStyle}" FontSize="12" Padding="8,3" ToolTip="Dismiss"
+                        AutomationProperties.Name="Dismiss AI answer" Click="AiDismiss_Click"/>
+            </StackPanel>
+        </Border>
+    </Popup>
     <Border x:Name="Frame" Background="#FF2B2B2B" BorderBrush="#FF555555" Padding="3">
         <StackPanel x:Name="Bar">
             <Border x:Name="Grip" Width="40" Height="34" Background="Transparent" Cursor="SizeAll"
@@ -29,6 +43,8 @@
                     AutomationProperties.Name="Show the keyboard" Click="Restore_Click"/>
             <Button x:Name="VoiceButton" Content="🎤" Style="{StaticResource DockButton}" AutomationProperties.Name="Voice typing"
                     PreviewMouseLeftButtonDown="Voice_Down" PreviewMouseLeftButtonUp="Voice_Up" LostMouseCapture="Voice_Up"/>
+            <Button x:Name="AiButton" Content="✨" Style="{StaticResource DockButton}" AutomationProperties.Name="AI voice"
+                    Click="Ai_Click"/>
             <Button x:Name="LangButton" Style="{StaticResource DockButton}" FontSize="14"
                     ToolTip="Switch input language (Win+Space)" AutomationProperties.Name="Switch input language" Click="Lang_Click"/>
             <Button Content="Vault" Style="{StaticResource DockButton}" FontSize="12" ToolTip="Open the vault"
@@ -47,4 +63,5 @@
                     AutomationProperties.Name="Print Screen"/>
         </StackPanel>
     </Border>
+    </Grid>
 </Window>

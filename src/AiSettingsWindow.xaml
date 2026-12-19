@@ -1,0 +1,35 @@
+<Window x:Class="OnScreenKeyboard.AiSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AI voice settings" Icon="app.ico" Width="480" SizeToContent="Height" ResizeMode="NoResize"
+        Background="#FF1E1E1E" Foreground="White" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Window.Resources>
+        <Style TargetType="Button" BasedOn="{StaticResource KeyStyle}" x:Key="Action">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Padding" Value="20,9"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+        </Style>
+    </Window.Resources>
+    <StackPanel Margin="20">
+        <TextBlock Text="AI voice" FontSize="20" FontWeight="SemiBold"/>
+        <TextBlock Foreground="#FFAAAAAA" TextWrapping="Wrap" Margin="0,8,0,0"
+                   Text="✨ opens a box, presses your voice typing shortcut, and sends what you say to the opencode agent. The answer appears above the keyboard: click into any field, then click the answer to paste it. Select text first to replace it."/>
+        <TextBlock Text="Model" Foreground="#FFAAAAAA" Margin="0,14,0,4"/>
+        <ComboBox x:Name="ModelBox" IsEditable="True" FontSize="14" Padding="4" Foreground="Black"
+                  AutomationProperties.Name="opencode model"/>
+        <TextBlock x:Name="ModelHint" Foreground="#FFAAAAAA" TextWrapping="Wrap" Margin="0,4,0,0" FontSize="12"
+                   Text="Leave empty to use opencode's default model. Format: provider/model."/>
+        <TextBlock Text="Standing instructions (optional)" Foreground="#FFAAAAAA" Margin="0,14,0,4"/>
+        <TextBox x:Name="InstructionsBox" FontSize="14" Padding="6" MinHeight="70" MaxHeight="160"
+                 TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                 Background="#FF2B2B2B" Foreground="White" BorderBrush="#FF555555" CaretBrush="White"
+                 AutomationProperties.Name="Standing instructions for the AI"/>
+        <TextBlock Foreground="#FFAAAAAA" TextWrapping="Wrap" Margin="0,4,0,0" FontSize="12"
+                   Text="Added to every request, e.g. “Keep answers short and friendly.”"/>
+        <WrapPanel Margin="0,18,0,0">
+            <Button Content="Save" Style="{StaticResource Action}" Background="#FF2D7DD2" Click="Save_Click"/>
+            <Button Content="Cancel" Style="{StaticResource Action}" Click="Cancel_Click"/>
+        </WrapPanel>
+        <TextBlock x:Name="Status" Foreground="#FFAAAAAA" TextWrapping="Wrap" Margin="0,10,0,0" FontSize="12"/>
+    </StackPanel>
+</Window>

@@ -322,6 +322,7 @@ public partial class MainWindow : Window
     private void ShowSuggestions()
     {
         Suggestions.Children.Clear();
+        AddAiChips();
         if (_undoOriginal != null)
             AddChip($"↶ {_undoOriginal}", CorrectionBrush, "Undo auto-correct", Undo_Click);
         foreach (var correction in _corrections)
@@ -490,6 +491,226 @@ public partial class MainWindow : Window
         _voice = dialog.Result;
         _settings.VoiceShortcut = _voice.ToString();
         UpdateVoiceLabels();
+    }
+
+    // ---- AI voice ----------------------------------------------------------------
+    // ✨ opens a box that takes focus and receives dictation through the voice shortcut. Sending it runs the
+    // request through opencode; the answer waits as a chip until the user clicks it into any field.
+
+    private static readonly Brush AiBrush = Frozen("#FF7B4FD6");
+    private static readonly Brush ListeningBrush = Frozen("#FFC0392B");
+    private static readonly Brush ErrorBrush = Frozen("#FF8A3A3A");
+
+    private enum AiState { Idle, Listening, Thinking }
+    private AiState _aiState;
+    private AiVoiceWindow? _aiWindow;
+    private nint _aiReturnTo;
+    private bool _aiSending;
+    private CancellationTokenSource? _aiCancel;
+    private string? _aiResult;
+    private string? _aiError;
+
+    private void Ai_Click(object sender, RoutedEventArgs e) => ToggleAi();
+
+    /// <summary>One button drives the whole flow: start listening, send, or cancel the running request.</summary>
+    private void ToggleAi()
+    {
+        switch (_aiState)
+        {
+            case AiState.Idle: StartAi(); break;
+            case AiState.Listening: SendAi(); break;
+            case AiState.Thinking: _aiCancel?.Cancel(); break;
+        }
+    }
+
+    private void StartAi()
+    {
+        OptionsButton.IsChecked = false;
+        Voice_Up(this, EventArgs.Empty);
+        ReleaseHeld();
+        ResetWord();
+        RememberTarget();
+        _aiReturnTo = _lastTarget;
+        _aiError = null;
+        // No owner: the keyboard may be minimized while docked, which would hide owned windows.
+        var window = new AiVoiceWindow(_voice);
+        window.SendRequested += SendAi;
+        window.Cancelled += CancelListening;
+        _aiWindow = window;
+        SetAiState(AiState.Listening);
+        window.Show();
+        PlaceAiWindow(window);
+    }
+
+    /// <summary>Above the keyboard, or centred on the docked monitor while the keyboard is minimized.</summary>
+    private void PlaceAiWindow(Window window)
+    {
+        window.UpdateLayout();
+        if (WindowState == WindowState.Normal)
+        {
+            var area = WorkAreaDip();
+            window.Left = Math.Clamp(Left + (ActualWidth - window.ActualWidth) / 2, area.Left, Math.Max(area.Left, area.Right - window.ActualWidth));
+            window.Top = Top - window.ActualHeight - 12;
+            if (window.Top < area.Top) window.Top = Math.Min(Top + 40, area.Bottom - window.ActualHeight);
+        }
+        else
+        {
+            var area = _dock != null ? _dockArea : SystemParameters.WorkArea;
+            window.Left = area.Left + (area.Width - window.ActualWidth) / 2;
+            window.Top = area.Top + (area.Height - window.ActualHeight) / 2;
+        }
+    }
+
+    /// <summary>Work area of the keyboard's monitor in WPF units.</summary>
+    private Rect WorkAreaDip()
+    {
+        var source = PresentationSource.FromVisual(this);
+        if (source?.CompositionTarget == null) return SystemParameters.WorkArea;
+        var area = MonitorWorkArea(new WindowInteropHelper(this).Handle);
+        area.Transform(source.CompositionTarget.TransformFromDevice);
+        return area;
+    }
+
+    private async void SendAi()
+    {
+        if (_aiState != AiState.Listening || _aiWindow is not { } window || _aiSending) return;
+        _aiSending = true;
+        string request;
+        try { request = await window.FinishAsync(); }
+        finally { _aiSending = false; }
+        if (_aiWindow != window) return; // Cancelled while finishing.
+        if (request.Length == 0) return; // The box stays open so the user can retry or type.
+        CloseAiWindow();
+        await RunAi(request);
+    }
+
+    private void CancelListening()
+    {
+        if (_aiWindow is not { } window) return;
+        window.StopDictation();
+        CloseAiWindow();
+        SetAiState(AiState.Idle);
+    }
+
+    /// <summary>Closes the dictation box and gives focus back to the app the user was in.</summary>
+    private void CloseAiWindow()
+    {
+        if (_aiWindow is not { } window) return;
+        _aiWindow = null;
+        window.ClosedByOwner = true;
+        if (!window.IsClosed) window.Close();
+        if (_aiReturnTo != 0 && IsWindow(_aiReturnTo))
+        {
+            if (IsIconic(_aiReturnTo)) ShowWindowAsync(_aiReturnTo, 9);
+            SetForegroundWindow(_aiReturnTo);
+        }
+    }
+
+    private async Task RunAi(string request)
+    {
+        using var cancel = new CancellationTokenSource();
+        _aiCancel = cancel;
+        SetAiState(AiState.Thinking);
+        try
+        {
+            _aiResult = await AiAgent.RunAsync(request, _settings.AiModel, _settings.AiInstructions, cancel.Token);
+            _aiError = null;
+        }
+        catch (OperationCanceledException) { /* The user cancelled. */ }
+        catch (AiException ex) { _aiError = ex.Message; }
+        catch (Exception ex) { _aiError = "AI voice failed: " + ex.Message; }
+        finally
+        {
+            _aiCancel = null;
+            if (IsLoaded) SetAiState(AiState.Idle);
+        }
+    }
+
+    private void SetAiState(AiState state)
+    {
+        _aiState = state;
+        var (content, tooltip, background) = state switch
+        {
+            AiState.Listening => ("●", "Listening… click to send your request to the AI", ListeningBrush),
+            AiState.Thinking => ("⏳", "The AI is writing… click to cancel", AiBrush),
+            _ => ("✨", "AI voice: speak a request and opencode writes the text. Click the answer to paste it into any field.", KeyBrush),
+        };
+        AiButton.Content = content;
+        AiButton.ToolTip = tooltip;
+        AiButton.Background = background;
+        _dock?.SetAiButton(content, tooltip, background);
+        ShowSuggestions();
+    }
+
+    /// <summary>The AI chips shown before the typing suggestions.</summary>
+    private void AddAiChips()
+    {
+        if (_aiState == AiState.Thinking)
+            AddChip("✨ Thinking…", AiBrush, "Click to cancel", (_, _) => _aiCancel?.Cancel());
+        if (_aiError != null)
+            AddChip("⚠ " + Preview(_aiError), ErrorBrush, _aiError + "\n\nClick to dismiss.", (_, _) => { _aiError = null; ShowSuggestions(); });
+        if (_aiResult != null)
+        {
+            AddChip("✨ " + Preview(_aiResult), AiBrush, AiResultTooltip(), (_, _) => PasteAiResult());
+            AddChip("✕", ModifierBrush, "Dismiss the AI answer", (_, _) => { _aiResult = null; ShowSuggestions(); });
+        }
+        UpdateAiDock();
+    }
+
+    private string AiResultTooltip() =>
+        "Click into a field, then click here to paste. Select text first to replace it.\n\n"
+        + (_aiResult!.Length > 1500 ? _aiResult[..1500] + "…" : _aiResult);
+
+    private static string Preview(string text)
+    {
+        var line = string.Join(" ", text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return line.Length > 60 ? line[..60] + "…" : line;
+    }
+
+    private void UpdateAiDock()
+    {
+        if (_dock is not { } dock) return;
+        if (_aiState == AiState.Thinking) dock.SetAiResult("✨ Thinking…", "Click to cancel", AiBrush);
+        else if (_aiError != null) dock.SetAiResult("⚠ " + Preview(_aiError), _aiError + "\n\nClick to dismiss.", ErrorBrush);
+        else if (_aiResult != null) dock.SetAiResult("✨ " + Preview(_aiResult), AiResultTooltip(), AiBrush);
+        else dock.SetAiResult(null, null, AiBrush);
+    }
+
+    private void DockAiResultClicked()
+    {
+        if (_aiState == AiState.Thinking) _aiCancel?.Cancel();
+        else if (_aiError != null) DismissAi();
+        else PasteAiResult();
+    }
+
+    /// <summary>Pastes the answer into the focused field; a selection there is replaced. The answer stays for reuse.</summary>
+    private void PasteAiResult()
+    {
+        if (_aiResult is not { } text) return;
+        ReleaseHeld();
+        TextInserter.Paste(text);
+        ResetWord();
+    }
+
+    private void DismissAi()
+    {
+        if (_aiError != null) _aiError = null;
+        else _aiResult = null;
+        ShowSuggestions();
+    }
+
+    private void UpdateAiLabels() =>
+        AiSettingsButton.Content = $"AI model: {_settings.AiModel ?? "opencode default"}  ·  Change…";
+
+    private void AiSettings_Click(object sender, RoutedEventArgs e)
+    {
+        OptionsButton.IsChecked = false;
+        var dialog = new AiSettingsWindow(_settings.AiModel, _settings.AiInstructions) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        _settings.AiModel = dialog.Model;
+        _settings.AiInstructions = dialog.Instructions;
+        _settings.Save();
+        UpdateAiLabels();
     }
 
     private void RememberTarget()
@@ -681,6 +902,8 @@ public partial class MainWindow : Window
         UpdateDockSideButtons();
         _voice = Shortcut.Parse(_settings.VoiceShortcut) ?? _voice;
         UpdateVoiceLabels();
+        UpdateAiLabels();
+        SetAiState(AiState.Idle);
         ApplyOptions();
     }
 
@@ -771,6 +994,10 @@ public partial class MainWindow : Window
         dock.VoiceReleased += () => Voice_Up(dock, EventArgs.Empty);
         dock.LanguageRequested += () => Lang_Click(dock, new RoutedEventArgs());
         dock.VaultRequested += () => Vault_Click(dock, new RoutedEventArgs());
+        dock.SetAiButton((string)AiButton.Content, (string)AiButton.ToolTip, AiButton.Background);
+        dock.AiRequested += ToggleAi;
+        dock.AiResultClicked += DockAiResultClicked;
+        dock.AiResultDismissed += DismissAi;
         var keys = new Dictionary<string, KeyDef>
         {
             ["Back"] = _keys.First(k => k.Def.Scan == 14).Def,
@@ -786,6 +1013,7 @@ public partial class MainWindow : Window
         dock.Closed += (_, _) => { if (_dock == dock) _dock = null; };
         _dock = dock;
         dock.Show();
+        UpdateAiDock();
     }
 
     private void Undock()
@@ -849,6 +1077,7 @@ public partial class MainWindow : Window
         {
             Undock(); // Restored from the toolbar or from the taskbar button.
             AnimateIn();
+            ShowSuggestions(); // Bring back chips that were hidden while minimized, such as an AI answer.
         }
         else SuggestionPopup.IsOpen = false;
     }
@@ -861,6 +1090,14 @@ public partial class MainWindow : Window
         _repeat.Stop();
         _saveTimer.Stop();
         Voice_Up(this, EventArgs.Empty);
+        _aiCancel?.Cancel();
+        if (_aiWindow is { } aiWindow)
+        {
+            _aiWindow = null;
+            aiWindow.StopDictation();
+            aiWindow.ClosedByOwner = true;
+            aiWindow.Close();
+        }
         ReleaseHeld();
         _predictor.Save();
         _vaultPicker?.Close();

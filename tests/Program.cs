@@ -238,6 +238,35 @@ class Check {
   Assert(((Button)keyboard.FindName("VoiceShortcutButton")).Content.ToString()!.StartsWith("Shortcut: "), "Voice option label");
   Assert(Shortcut.Parse("Ctrl+H+J")==null && Shortcut.Parse("")==null && Shortcut.Parse("Ctrl+Bogus")==null, "Invalid shortcuts rejected");
 
+  // AI voice: opencode output parsing, prompt, settings and the answer chip.
+  string Event(string type, string msg, string id, string text) =>
+   "{\"type\":\""+type+"\",\"part\":{\"id\":\""+id+"\",\"messageID\":\""+msg+"\",\"type\":\"text\",\"text\":"+System.Text.Json.JsonSerializer.Serialize(text)+"}}";
+  var narrated=string.Join("\n", "{\"type\":\"step_start\"}", Event("text","m1","p1","I'll list the files."),
+   "{\"type\":\"tool_use\",\"part\":{}}", Event("text","m2","p2","Hello "), Event("text","m2","p3","world"), "not json");
+  Assert(AiAgent.ParseOutput(narrated)==("Hello world",null), "AI answer is the last message, not tool narration");
+  Assert(AiAgent.ParseOutput(Event("text","m1","p1","draft")+"\n"+Event("text","m1","p1","final")).Answer=="final", "Streamed part keeps latest text");
+  Assert(AiAgent.ParseOutput(Event("text","m1","p1","```\nline 1\nline 2\n```")).Answer=="line 1\nline 2", "Wrapping code fence removed");
+  Assert(AiAgent.ParseOutput(Event("text","m1","p1","use ```x``` here")).Answer=="use ```x``` here", "Inline fences kept");
+  Assert(AiAgent.ParseOutput("{\"type\":\"error\",\"error\":{\"type\":\"provider.no-route\",\"message\":\"Model unavailable: x/y\"}}")
+   ==(null,"Model unavailable: x/y"), "opencode error message surfaced");
+  Assert(AiAgent.ParseOutput("")==(null,null), "Empty output");
+  var prompt=AiAgent.BuildPrompt("  write a thank you note  ","Be brief.");
+  Assert(prompt.Contains("\"\"\"\nwrite a thank you note\n\"\"\"".Replace("\n",Environment.NewLine)) && prompt.Contains("Be brief.") && prompt.Contains("ONLY the text"), "AI prompt");
+  Assert(!AiAgent.BuildPrompt("x",null).Contains("standing instructions"), "No empty instructions section");
+  var aiSettings=System.Text.Json.JsonSerializer.Deserialize<Settings>("{\"AiModel\":\"a/b\"}")!;
+  Assert(aiSettings.AiModel=="a/b" && new Settings().AiModel==null, "AI model setting");
+  var aiField=typeof(MainWindow).GetField("_aiResult",BindingFlags.Instance|BindingFlags.NonPublic)!;
+  aiField.SetValue(keyboard,"Dear team,\nthank you.");
+  showSuggestions.Invoke(keyboard,null);
+  var chips=((StackPanel)keyboard.FindName("Suggestions")).Children.OfType<Button>().ToList();
+  Assert(((Popup)keyboard.FindName("SuggestionPopup")).IsOpen && chips.Any(b=>b.Content as string=="✨ Dear team, thank you."), "AI answer chip shown above the keyboard");
+  chips.Single(b=>b.Content as string=="✕").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+  Assert(aiField.GetValue(keyboard)==null && !((Popup)keyboard.FindName("SuggestionPopup")).IsOpen, "AI answer chip dismisses");
+  Assert(((Button)keyboard.FindName("AiSettingsButton")).Content.ToString()!.StartsWith("AI model: "), "AI option label");
+  var aiBox=new AiVoiceWindow(Shortcut.Parse("Win+H")!);
+  Assert(((TextBox)aiBox.FindName("TranscriptBox")).Text=="", "AI dictation box starts empty");
+  aiBox.ClosedByOwner=true; aiBox.Close();
+
   // Windows spell checker (skipped if no English spelling data is installed).
   var speller=new SpellChecker();
   if (speller.Languages.Any(l=>l.StartsWith("en"))) {
