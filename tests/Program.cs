@@ -250,6 +250,9 @@ class Check {
   Assert(AiAgent.ParseOutput("{\"type\":\"error\",\"error\":{\"type\":\"provider.no-route\",\"message\":\"Model unavailable: x/y\"}}")
    ==(null,"Model unavailable: x/y"), "opencode error message surfaced");
   Assert(AiAgent.ParseOutput("")==(null,null), "Empty output");
+  Assert(AiAgent.FindSessionId("{\"type\":\"text\",\"sessionID\":\"ses_abc\",\"part\":{}}")=="ses_abc", "Session id read from event");
+  Assert(AiAgent.FindSessionId("{\"type\":\"text\",\"part\":{\"sessionID\":\"ses_def\"}}")=="ses_def", "Session id read from part");
+  Assert(AiAgent.FindSessionId("not json")==null, "No session id in plain text");
   var prompt=AiAgent.BuildPrompt("  write a thank you note  ","Be brief.");
   Assert(prompt.Contains("\"\"\"\nwrite a thank you note\n\"\"\"".Replace("\n",Environment.NewLine)) && prompt.Contains("Be brief.") && prompt.Contains("ONLY the text"), "AI prompt");
   Assert(!AiAgent.BuildPrompt("x",null).Contains("standing instructions"), "No empty instructions section");

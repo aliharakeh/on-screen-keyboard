@@ -22,7 +22,7 @@ public partial class AiSettingsWindow : Window
             var typed = ModelBox.Text;
             ModelBox.ItemsSource = models;
             ModelBox.Text = typed;
-            if (models.Count > 0) ModelHint.Text = $"Leave empty to use opencode's default model. {models.Count} models available: open the list or type provider/model.";
+            if (models.Count > 0) ModelHint.Text = $"Leave empty to use {AiAgent.DefaultModel}. {models.Count} models available: open the list or type provider/model.";
         };
     }
 

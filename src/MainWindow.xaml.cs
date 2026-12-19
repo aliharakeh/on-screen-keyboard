@@ -700,7 +700,7 @@ public partial class MainWindow : Window
     }
 
     private void UpdateAiLabels() =>
-        AiSettingsButton.Content = $"AI model: {_settings.AiModel ?? "opencode default"}  ·  Change…";
+        AiSettingsButton.Content = $"AI model: {_settings.AiModel ?? AiAgent.DefaultModel}  ·  Change…";
 
     private void AiSettings_Click(object sender, RoutedEventArgs e)
     {
@@ -839,7 +839,6 @@ public partial class MainWindow : Window
         bool shift = _held.Any(k => k.Kind == KeyKind.Shift);
         bool caps = (GetKeyState(VK_CAPITAL) & 1) != 0;
         LangButton.Content = _lang == Lang.Arabic ? "ع" : "EN";
-        _dock?.SetLanguage((string)LangButton.Content);
         SaveWordButton.IsEnabled = _word.Length > 0;
 
         foreach (var (def, button) in _keys)
@@ -987,12 +986,10 @@ public partial class MainWindow : Window
             Topmost = PinToggle.IsChecked == true,
             Opacity = OpacitySlider.Value,
         };
-        dock.SetLanguage((string)LangButton.Content);
         dock.SetVoiceTooltip((string)VoiceButton.ToolTip);
         dock.RestoreRequested += () => WindowState = WindowState.Normal;
         dock.VoicePressed += PressVoice;
         dock.VoiceReleased += () => Voice_Up(dock, EventArgs.Empty);
-        dock.LanguageRequested += () => Lang_Click(dock, new RoutedEventArgs());
         dock.VaultRequested += () => Vault_Click(dock, new RoutedEventArgs());
         dock.SetAiButton((string)AiButton.Content, (string)AiButton.ToolTip, AiButton.Background);
         dock.AiRequested += ToggleAi;

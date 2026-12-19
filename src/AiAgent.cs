@@ -10,6 +10,9 @@ public static class AiAgent
 {
     public static readonly TimeSpan Timeout = TimeSpan.FromMinutes(3);
 
+    /// <summary>Model used when none is chosen in the AI settings.</summary>
+    public const string DefaultModel = "opencode/deepseek-v4.1-flash-free";
+
     /// <summary>An empty folder the agent runs in, so it has no project files to read or change.</summary>
     private static readonly string WorkFolder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OnScreenKeyboard", "ai");
@@ -66,6 +69,58 @@ public static class AiAgent
         var exe = FindExecutable() ?? throw new AiException("opencode is not installed (opencode.exe was not found on PATH).");
         Directory.CreateDirectory(WorkFolder);
 
+        var args = new List<string> { "run", "--format", "json", "--model",
+            string.IsNullOrWhiteSpace(model) ? DefaultModel : model.Trim() };
+        args.Add(BuildPrompt(request, instructions));
+        var start = CreateStartInfo(exe, args);
+        start.RedirectStandardInput = true;
+        start.StandardErrorEncoding = Encoding.UTF8;
+
+        using var process = new Process { StartInfo = start };
+        try { process.Start(); }
+        catch (Exception e) { throw new AiException($"Could not start opencode: {e.Message}"); }
+        process.StandardInput.Close(); // Never wait for console input.
+
+        // Read the output line by line to learn the session id early, so the session
+        // can be deleted even when the run is cancelled or times out.
+        string? sessionId = null;
+        var output = new StringBuilder();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        timeout.CancelAfter(Timeout);
+        var errors = process.StandardError.ReadToEndAsync(timeout.Token);
+        try
+        {
+            while (await process.StandardOutput.ReadLineAsync(timeout.Token) is { } line)
+            {
+                output.Append(line).Append('\n');
+                sessionId ??= FindSessionId(line);
+            }
+            await process.WaitForExitAsync(timeout.Token);
+            await errors;
+        }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(entireProcessTree: true); } catch { /* already exited */ }
+            if (cancel.IsCancellationRequested) throw;
+            throw new AiException($"opencode did not answer within {Timeout.TotalMinutes:0} minutes.");
+        }
+        finally
+        {
+            if (sessionId != null) _ = DeleteSessionAsync(exe, sessionId);
+        }
+
+        var (answer, error) = ParseOutput(output.ToString());
+        if (error != null) throw new AiException(error);
+        if (answer != null) return answer;
+        var detail = errors.Result.Trim();
+        throw new AiException(process.ExitCode != 0
+            ? $"opencode failed (exit code {process.ExitCode}){(detail.Length > 0 ? ": " + Shorten(detail, 300) : ".")}"
+            : "opencode returned an empty answer.");
+    }
+
+    /// <summary>Builds a hidden, redirected process for opencode (run through cmd.exe for a .cmd shim).</summary>
+    private static ProcessStartInfo CreateStartInfo(string exe, IEnumerable<string> args)
+    {
         var start = new ProcessStartInfo
         {
             WorkingDirectory = WorkFolder,
@@ -73,9 +128,7 @@ public static class AiAgent
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            RedirectStandardInput = true,
             StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
         };
         if (exe.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase))
         {
@@ -84,42 +137,39 @@ public static class AiAgent
             start.ArgumentList.Add(exe);
         }
         else start.FileName = exe;
-        foreach (var arg in new[] { "run", "--archived", "--format", "json" }) start.ArgumentList.Add(arg);
-        if (!string.IsNullOrWhiteSpace(model))
-        {
-            start.ArgumentList.Add("--model");
-            start.ArgumentList.Add(model.Trim());
-        }
-        start.ArgumentList.Add(BuildPrompt(request, instructions));
+        foreach (var arg in args) start.ArgumentList.Add(arg);
+        return start;
+    }
 
-        using var process = new Process { StartInfo = start };
-        try { process.Start(); }
-        catch (Exception e) { throw new AiException($"Could not start opencode: {e.Message}"); }
-        process.StandardInput.Close(); // Never wait for console input.
-
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-        timeout.CancelAfter(Timeout);
-        var output = process.StandardOutput.ReadToEndAsync(timeout.Token);
-        var errors = process.StandardError.ReadToEndAsync(timeout.Token);
+    /// <summary>Session id of an opencode JSON event line ("sessionID" on the event or its part), if any.</summary>
+    public static string? FindSessionId(string jsonLine)
+    {
+        if (!jsonLine.TrimStart().StartsWith('{')) return null;
         try
         {
-            await process.WaitForExitAsync(timeout.Token);
-            await Task.WhenAll(output, errors);
+            using var doc = JsonDocument.Parse(jsonLine);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return null;
+            if (root.TryGetProperty("sessionID", out var s) && s.ValueKind == JsonValueKind.String) return s.GetString();
+            if (root.TryGetProperty("part", out var part) && part.ValueKind == JsonValueKind.Object
+                && part.TryGetProperty("sessionID", out var ps) && ps.ValueKind == JsonValueKind.String) return ps.GetString();
         }
-        catch (OperationCanceledException)
-        {
-            try { process.Kill(entireProcessTree: true); } catch { /* already exited */ }
-            if (cancel.IsCancellationRequested) throw;
-            throw new AiException($"opencode did not answer within {Timeout.TotalMinutes:0} minutes.");
-        }
+        catch (JsonException) { /* not an event line */ }
+        return null;
+    }
 
-        var (answer, error) = ParseOutput(output.Result);
-        if (error != null) throw new AiException(error);
-        if (answer != null) return answer;
-        var detail = errors.Result.Trim();
-        throw new AiException(process.ExitCode != 0
-            ? $"opencode failed (exit code {process.ExitCode}){(detail.Length > 0 ? ": " + Shorten(detail, 300) : ".")}"
-            : "opencode returned an empty answer.");
+    /// <summary>Deletes the run's session so dictation requests don't pile up in opencode. Best effort.</summary>
+    private static async Task DeleteSessionAsync(string exe, string sessionId)
+    {
+        try
+        {
+            using var process = Process.Start(CreateStartInfo(exe, ["session", "delete", sessionId]))!;
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var drain = Task.WhenAll(process.StandardOutput.ReadToEndAsync(timeout.Token), process.StandardError.ReadToEndAsync(timeout.Token));
+            await process.WaitForExitAsync(timeout.Token);
+            await drain;
+        }
+        catch { /* leave the session behind rather than fail the request */ }
     }
 
     /// <summary>

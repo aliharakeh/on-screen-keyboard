@@ -18,7 +18,7 @@
         <ComboBox x:Name="ModelBox" IsEditable="True" FontSize="14" Padding="4" Foreground="Black"
                   AutomationProperties.Name="opencode model"/>
         <TextBlock x:Name="ModelHint" Foreground="#FFAAAAAA" TextWrapping="Wrap" Margin="0,4,0,0" FontSize="12"
-                   Text="Leave empty to use opencode's default model. Format: provider/model."/>
+                   Text="Leave empty to use opencode/deepseek-v4.1-flash-free. Format: provider/model."/>
         <TextBlock Text="Standing instructions (optional)" Foreground="#FFAAAAAA" Margin="0,14,0,4"/>
         <TextBox x:Name="InstructionsBox" FontSize="14" Padding="6" MinHeight="70" MaxHeight="160"
                  TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"

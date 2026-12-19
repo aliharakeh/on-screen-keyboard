@@ -16,6 +16,13 @@
             <EventSetter Event="PreviewMouseLeftButtonUp" Handler="Key_Up"/>
             <EventSetter Event="LostMouseCapture" Handler="Key_Up"/>
         </Style>
+        <!-- Small d-pad arrow keys; size comes from the ArrowPad grid cells. -->
+        <Style x:Key="PadKey" TargetType="Button" BasedOn="{StaticResource DockKey}">
+            <Setter Property="Width" Value="NaN"/>
+            <Setter Property="Height" Value="NaN"/>
+            <Setter Property="Margin" Value="1"/>
+            <Setter Property="FontSize" Value="9"/>
+        </Style>
     </Window.Resources>
     <Grid>
     <!-- AI voice answer, shown beside the toolbar on the side away from the screen edge. -->
@@ -45,20 +52,21 @@
                     PreviewMouseLeftButtonDown="Voice_Down" PreviewMouseLeftButtonUp="Voice_Up" LostMouseCapture="Voice_Up"/>
             <Button x:Name="AiButton" Content="✨" Style="{StaticResource DockButton}" AutomationProperties.Name="AI voice"
                     Click="Ai_Click"/>
-            <Button x:Name="LangButton" Style="{StaticResource DockButton}" FontSize="14"
-                    ToolTip="Switch input language (Win+Space)" AutomationProperties.Name="Switch input language" Click="Lang_Click"/>
             <Button Content="Vault" Style="{StaticResource DockButton}" FontSize="12" ToolTip="Open the vault"
                     AutomationProperties.Name="Open vault" Click="Vault_Click"/>
             <Button Content="⌫" Tag="Back" Style="{StaticResource DockKey}" FontSize="18" ToolTip="Backspace (hold to repeat)"
                     AutomationProperties.Name="Backspace"/>
-            <Button Content="◀" Tag="Left" Style="{StaticResource DockKey}" ToolTip="Left arrow (hold to repeat)"
-                    AutomationProperties.Name="Left arrow"/>
-            <Button Content="▲" Tag="Up" Style="{StaticResource DockKey}" ToolTip="Up arrow (hold to repeat)"
-                    AutomationProperties.Name="Up arrow"/>
-            <Button Content="▼" Tag="Down" Style="{StaticResource DockKey}" ToolTip="Down arrow (hold to repeat)"
-                    AutomationProperties.Name="Down arrow"/>
-            <Button Content="▶" Tag="Right" Style="{StaticResource DockKey}" ToolTip="Right arrow (hold to repeat)"
-                    AutomationProperties.Name="Right arrow"/>
+            <!-- Compact d-pad; rows/columns are laid out in code for the dock orientation. -->
+            <Grid x:Name="ArrowPad" Margin="2">
+                <Button x:Name="LeftKey" Content="◀" Tag="Left" Style="{StaticResource PadKey}" ToolTip="Left arrow (hold to repeat)"
+                        AutomationProperties.Name="Left arrow"/>
+                <Button x:Name="UpKey" Content="▲" Tag="Up" Style="{StaticResource PadKey}" ToolTip="Up arrow (hold to repeat)"
+                        AutomationProperties.Name="Up arrow"/>
+                <Button x:Name="DownKey" Content="▼" Tag="Down" Style="{StaticResource PadKey}" ToolTip="Down arrow (hold to repeat)"
+                        AutomationProperties.Name="Down arrow"/>
+                <Button x:Name="RightKey" Content="▶" Tag="Right" Style="{StaticResource PadKey}" ToolTip="Right arrow (hold to repeat)"
+                        AutomationProperties.Name="Right arrow"/>
+            </Grid>
             <Button Content="PrtSc" Tag="PrtSc" Style="{StaticResource DockKey}" FontSize="11" ToolTip="Print Screen"
                     AutomationProperties.Name="Print Screen"/>
         </StackPanel>

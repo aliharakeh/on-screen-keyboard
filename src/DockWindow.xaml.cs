@@ -20,7 +20,6 @@ public partial class DockWindow : Window
     public event Action? RestoreRequested;
     public event Action? VoicePressed;
     public event Action? VoiceReleased;
-    public event Action? LanguageRequested;
     public event Action? VaultRequested;
     /// <summary>Raised when a key button is pressed, with the key's name (Back, Left, Up, Down, Right, PrtSc).</summary>
     public event Action<string>? KeyPressed;
@@ -38,6 +37,7 @@ public partial class DockWindow : Window
 
         Bar.Orientation = Horizontal ? Orientation.Horizontal : Orientation.Vertical;
         GripText.Text = Horizontal ? "⋮⋮" : "⋯";
+        LayoutArrowPad();
         // Square corners against the screen edge, rounded on the inside; no border on the edge side.
         (Frame.CornerRadius, Frame.BorderThickness) = side switch
         {
@@ -68,9 +68,36 @@ public partial class DockWindow : Window
 
     private bool Horizontal => _side is DockSide.Top or DockSide.Bottom;
 
-    public void SetLanguage(string label)
+    /// <summary>
+    /// Arranges the arrow keys as a compact d-pad that fits the bar's thickness:
+    /// horizontal bar: ◀ [▲/▼] ▶ ; vertical bar: ▲ over [◀ ▶] over ▼.
+    /// </summary>
+    private void LayoutArrowPad()
     {
-        if (LangButton.Content as string != label) LangButton.Content = label;
+        static void Place(UIElement e, int row, int col, int rowSpan = 1, int colSpan = 1)
+        {
+            Grid.SetRow(e, row); Grid.SetColumn(e, col);
+            Grid.SetRowSpan(e, rowSpan); Grid.SetColumnSpan(e, colSpan);
+        }
+
+        if (Horizontal)
+        {
+            foreach (var w in new[] { 22.0, 28, 22 }) ArrowPad.ColumnDefinitions.Add(new() { Width = new GridLength(w) });
+            foreach (var h in new[] { 17.0, 17 }) ArrowPad.RowDefinitions.Add(new() { Height = new GridLength(h) });
+            Place(LeftKey, 0, 0, rowSpan: 2);
+            Place(UpKey, 0, 1);
+            Place(DownKey, 1, 1);
+            Place(RightKey, 0, 2, rowSpan: 2);
+        }
+        else
+        {
+            foreach (var w in new[] { 20.0, 20 }) ArrowPad.ColumnDefinitions.Add(new() { Width = new GridLength(w) });
+            foreach (var h in new[] { 20.0, 26, 20 }) ArrowPad.RowDefinitions.Add(new() { Height = new GridLength(h) });
+            Place(UpKey, 0, 0, colSpan: 2);
+            Place(LeftKey, 1, 0);
+            Place(RightKey, 1, 1);
+            Place(DownKey, 2, 0, colSpan: 2);
+        }
     }
 
     public void SetVoiceTooltip(string tooltip) => VoiceButton.ToolTip = tooltip;
@@ -138,7 +165,6 @@ public partial class DockWindow : Window
     private void Restore_Click(object sender, RoutedEventArgs e) => RestoreRequested?.Invoke();
     private void Voice_Down(object sender, MouseButtonEventArgs e) => VoicePressed?.Invoke();
     private void Voice_Up(object sender, EventArgs e) => VoiceReleased?.Invoke();
-    private void Lang_Click(object sender, RoutedEventArgs e) => LanguageRequested?.Invoke();
     private void Vault_Click(object sender, RoutedEventArgs e) => VaultRequested?.Invoke();
     private void Ai_Click(object sender, RoutedEventArgs e) => AiRequested?.Invoke();
     private void AiResult_Click(object sender, RoutedEventArgs e) => AiResultClicked?.Invoke();

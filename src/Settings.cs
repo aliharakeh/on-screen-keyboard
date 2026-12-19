@@ -19,7 +19,7 @@ public class Settings
     public bool AutoCorrect { get; set; }
     /// <summary>Key combination the 🎤 button sends, e.g. "Win+H" (Windows voice typing) or an external app's shortcut.</summary>
     public string VoiceShortcut { get; set; } = OnScreenKeyboard.Shortcut.WindowsVoiceTyping;
-    /// <summary>opencode model for AI voice mode ("provider/model"); null uses opencode's default.</summary>
+    /// <summary>opencode model for AI voice mode ("provider/model"); null uses <see cref="AiAgent.DefaultModel"/>.</summary>
     public string? AiModel { get; set; }
     /// <summary>Extra instructions added to every AI voice request.</summary>
     public string? AiInstructions { get; set; }
