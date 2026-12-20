@@ -83,11 +83,21 @@ public class Predictor
 
     private static string Key(string word) => word.ToLowerInvariant();
 
-    /// <summary>Records that <paramref name="word"/> was typed, optionally right after <paramref name="previous"/>.</summary>
+    /// <summary>The word is in the bundled English or Arabic list.</summary>
+    public static bool IsBuiltIn(string word)
+    {
+        var key = Key(word);
+        return (IsArabic(key) ? Arabic : English).Value.Rank.ContainsKey(key);
+    }
+
+    /// <summary>
+    /// Records that <paramref name="word"/> was typed, optionally right after <paramref name="previous"/>.
+    /// Words from the bundled lists are not saved as the user's own words; only the word pair is.
+    /// </summary>
     public void Learn(string? previous, string word)
     {
         var key = Key(word);
-        _data.Words[key] = _data.Words.GetValueOrDefault(key) + 1;
+        if (!IsBuiltIn(key)) _data.Words[key] = _data.Words.GetValueOrDefault(key) + 1;
         if (previous != null)
         {
             var prev = Key(previous);
@@ -95,7 +105,7 @@ public class Predictor
             followers[key] = followers.GetValueOrDefault(key) + 1;
             if (followers.Count > MaxFollowers) followers.Remove(followers.MinBy(p => p.Value).Key);
         }
-        if (_data.Words.Count > MaxWords) Prune();
+        if (_data.Words.Count > MaxWords || _data.Next.Count > MaxWords) Prune();
         Dirty = true;
     }
 
@@ -127,6 +137,22 @@ public class Predictor
         Dirty = true;
     }
 
+    /// <summary>
+    /// Forgets learned words that were typed only once (often typos) or that duplicate a bundled-list word.
+    /// Word pairs are kept for bundled words so next-word predictions still work. Returns how many were removed.
+    /// </summary>
+    public int RemoveRedundant()
+    {
+        var removed = _data.Words.Where(p => p.Value <= 1 || IsBuiltIn(p.Key)).Select(p => p.Key).ToList();
+        foreach (var key in removed)
+        {
+            if (IsBuiltIn(key)) _data.Words.Remove(key);
+            else Remove(key);
+        }
+        if (removed.Count > 0) Dirty = true;
+        return removed.Count;
+    }
+
     /// <summary>Learned words, most used first.</summary>
     public IEnumerable<(string Word, int Count)> Learned() =>
         _data.Words.OrderByDescending(p => p.Value).ThenBy(p => p.Key, StringComparer.CurrentCulture).Select(p => (Display(p.Key), p.Value));
@@ -136,10 +162,19 @@ public class Predictor
 
     private void Prune()
     {
-        foreach (var key in _data.Words.OrderBy(p => p.Value).Take(_data.Words.Count / 5).Select(p => p.Key).ToList())
+        if (_data.Words.Count > MaxWords)
         {
-            _data.Words.Remove(key);
-            _data.Next.Remove(key);
+            foreach (var key in _data.Words.OrderBy(p => p.Value).Take(_data.Words.Count / 5).Select(p => p.Key).ToList())
+            {
+                _data.Words.Remove(key);
+                _data.Next.Remove(key);
+            }
+        }
+        // Bundled words have word pairs but no entry in Words, so cap the pairs on their own too.
+        if (_data.Next.Count > MaxWords)
+        {
+            foreach (var key in _data.Next.OrderBy(p => p.Value.Values.Sum()).Take(_data.Next.Count / 5).Select(p => p.Key).ToList())
+                _data.Next.Remove(key);
         }
     }
 

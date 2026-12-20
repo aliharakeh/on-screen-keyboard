@@ -25,6 +25,7 @@ public partial class WordsWindow : Window
     public void Refresh()
     {
         MineTab.Content = $"My words ({_predictor.Learned().Count():N0})";
+        CleanUpButton.Visibility = MineTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (MineTab.IsChecked == true)
             _rows = _predictor.Learned().Select(w => new WordRow(w.Word, w.Count == 1 ? "typed once" : $"typed {w.Count}×", true)).ToList();
         else
@@ -56,5 +57,29 @@ public partial class WordsWindow : Window
         _predictor.Remove(row.Word);
         _predictor.Save();
         Refresh();
+    }
+
+    /// <summary>Forgets one-off words and words that duplicate the built-in lists, after asking.</summary>
+    private void CleanUp_Click(object sender, RoutedEventArgs e)
+    {
+        var learned = _predictor.Learned().ToList();
+        int count = learned.Count(w => w.Count <= 1 || Predictor.IsBuiltIn(w.Word));
+        if (count == 0)
+        {
+            Status.Text = "Nothing to clean up: no one-off words or words from the English or Arabic lists.";
+            return;
+        }
+        if (MessageBox.Show(this,
+                $"Forget {count:N0} of your words that were typed only once or are already in the English or Arabic lists?",
+                "Clean up my words", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        CleanUp();
+    }
+
+    private void CleanUp()
+    {
+        int removed = _predictor.RemoveRedundant();
+        _predictor.Save();
+        Refresh();
+        Status.Text = $"Removed {removed:N0} words. " + Status.Text;
     }
 }

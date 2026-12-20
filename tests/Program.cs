@@ -197,7 +197,9 @@ class Check {
   Assert(predictor.Complete("i'",null).Contains("I'm"), "Dictionary casing kept for I'm");
   Assert(predictor.Complete("مر",null).Count>0, "Arabic completion from bundled list");
   predictor.Learn(null,"thermostat");
-  Assert(predictor.Complete("th",null)[0]=="thermostat", "A used word outranks unused list words");
+  Assert(predictor.Count("thermostat")==0 && !predictor.Learned().Any(), "Built-in list words are not saved as own words");
+  predictor.Learn(null,"thermoplasm"); predictor.Learn(null,"thermoplasm");
+  Assert(predictor.Complete("th",null)[0]=="thermoplasm", "A used word outranks unused list words");
   predictor.Learn(null,"zqxw");
   Assert(!predictor.Complete("zq",null).Contains("zqxw"), "One-off unknown words are not suggested");
   predictor.Learn(null,"zqxw");
@@ -209,16 +211,24 @@ class Check {
   Assert(!predictor.IsKnown("zqxw"), "Not known yet");predictor.MarkKnown("zqxw"); Assert(predictor.IsKnown("zqxw"), "Mark known");
   var words=new WordsWindow(predictor);
   var wordList=(ListBox)words.FindName("WordList");
-  Assert(wordList.Items.Cast<WordRow>().Any(r=>r.Word=="thermostat" && r.Removable), "Learned words listed");
+  Assert(wordList.Items.Cast<WordRow>().Any(r=>r.Word=="thermoplasm" && r.Removable), "Learned words listed");
   ((RadioButton)words.FindName("ArabicTab")).IsChecked=true;
   Assert(wordList.Items.Count==Predictor.BuiltInWords(true).Count, "Arabic list browsable");
   ((RadioButton)words.FindName("EnglishTab")).IsChecked=true;
   ((TextBox)words.FindName("SearchBox")).Text="THERMO";
   Assert(wordList.Items.Cast<WordRow>().All(r=>r.Word.Contains("thermo") && !r.Removable) && wordList.Items.Count>0, "English list search");
   ((RadioButton)words.FindName("MineTab")).IsChecked=true;
+  ((TextBox)words.FindName("SearchBox")).Text="";
+  predictor.Learn(null,"qwzz"); predictor.Learn("qwzz","morning");
+  var cleanUpPredictor=new Predictor(); cleanUpPredictor.MarkKnown("the"); cleanUpPredictor.Learn("the","once");
+  Assert(cleanUpPredictor.RemoveRedundant()==1 && !cleanUpPredictor.Learned().Any() && cleanUpPredictor.PredictNext("the")[0]=="once",
+   "Clean-up drops list duplicates but keeps their word pairs");
+  typeof(WordsWindow).GetMethod("CleanUp",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(words,null);
+  Assert(predictor.Count("qwzz")==0 && predictor.PredictNext("qwzz").Count==0, "Clean-up forgets one-off words");
+  Assert(wordList.Items.Cast<WordRow>().Select(r=>r.Word).OrderBy(w=>w).SequenceEqual(new[]{"thermoplasm","zqxw"}), "Clean-up keeps repeated own words");
   typeof(WordsWindow).GetMethod("Remove_Click",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(words,
-   new object[]{new Button { DataContext=wordList.Items.Cast<WordRow>().First() },new RoutedEventArgs()});
-  Assert(predictor.Count("thermostat")==0 && wordList.Items.Count==0, "Remove forgets a learned word");
+   new object[]{new Button { DataContext=wordList.Items.Cast<WordRow>().First(r=>r.Word=="thermoplasm") },new RoutedEventArgs()});
+  Assert(predictor.Count("thermoplasm")==0 && wordList.Items.Count==1, "Remove forgets a learned word");
   words.Close();
   var split=typeof(MainWindow).GetMethod("SplitWord",BindingFlags.Static|BindingFlags.NonPublic)!;
   var parts=((string,string,string))split.Invoke(null,new object[]{"(don't,"})!;

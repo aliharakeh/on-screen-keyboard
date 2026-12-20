@@ -35,7 +35,7 @@
         <StackPanel DockPanel.Dock="Top">
             <TextBlock Text="Dictionary words" FontSize="20" FontWeight="SemiBold"/>
             <TextBlock Foreground="#FFBBBBBB" TextWrapping="Wrap" Margin="0,4,0,10"
-                       Text="Words used for predictions. Built-in lists are ordered from most to least common; your words are learned as you type."/>
+                       Text="Words used for predictions. Built-in lists are ordered from most to least common; your words are the ones you type that are not in those lists."/>
             <WrapPanel>
                 <RadioButton x:Name="MineTab" Style="{StaticResource Tab}" GroupName="List" Checked="Tab_Checked"/>
                 <RadioButton x:Name="EnglishTab" Style="{StaticResource Tab}" GroupName="List" Checked="Tab_Checked"/>
@@ -45,7 +45,12 @@
                      CaretBrush="White" BorderBrush="#FF555555" TextChanged="Search_Changed"
                      AutomationProperties.Name="Search words"/>
         </StackPanel>
-        <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Foreground="#FFBBBBBB" Margin="0,8,0,0"/>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <Button x:Name="CleanUpButton" DockPanel.Dock="Right" Content="Clean up" Style="{StaticResource Action}"
+                    ToolTip="Forget words typed only once and words already in the English or Arabic lists"
+                    Click="CleanUp_Click"/>
+            <TextBlock x:Name="Status" Foreground="#FFBBBBBB" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </DockPanel>
         <ListBox x:Name="WordList" Background="#FF1E1E1E" BorderThickness="0" Foreground="White" Margin="0,8,0,0"
                  HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
