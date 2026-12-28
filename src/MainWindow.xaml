@@ -35,6 +35,10 @@
                         PreviewMouseLeftButtonDown="Voice_Down" PreviewMouseLeftButtonUp="Voice_Up" LostMouseCapture="Voice_Up"/>
                 <Button x:Name="AiButton" DockPanel.Dock="Left" Content="✨" Style="{StaticResource KeyStyle}" FontSize="15"
                         Width="38" Height="26" Margin="0,0,10,0" AutomationProperties.Name="AI voice" Click="Ai_Click"/>
+                <Button x:Name="ClearWordButton" DockPanel.Dock="Right" Content="✕" Style="{StaticResource KeyStyle}" FontSize="12"
+                        Width="26" Height="24" Margin="6,0,0,0" Visibility="Collapsed"
+                        ToolTip="Clear this text from the keyboard (does not delete it from the app)"
+                        AutomationProperties.Name="Clear typed text" Click="ClearWord_Click"/>
                 <TextBlock x:Name="WordText" Text="On-Screen Keyboard" Foreground="#FFAAAAAA" FontSize="16"
                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             </DockPanel>

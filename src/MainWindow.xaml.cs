@@ -226,7 +226,11 @@ public partial class MainWindow : Window
     {
         WordText.Text = _word.Length > 0 ? _word : "On-Screen Keyboard";
         WordText.Foreground = _word.Length > 0 ? Brushes.White : Frozen("#FFAAAAAA");
+        ClearWordButton.Visibility = _word.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    /// <summary>Clears the tracked text without sending any key to the target app.</summary>
+    private void ClearWord_Click(object sender, RoutedEventArgs e) => ResetWord();
 
     /// <summary>Forgets the word context, e.g. after inserting text we did not type key by key.</summary>
     private void ResetWord()

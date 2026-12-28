@@ -144,6 +144,15 @@ class Check {
   keyboard.BeginAnimation(Window.TopProperty,null);
   keyboard.BeginAnimation(Window.OpacityProperty,null);
   keyboard.UpdateLayout();
+  var clearWord=(Button)keyboard.FindName("ClearWordButton");
+  var wordField=typeof(MainWindow).GetField("_word",BindingFlags.Instance|BindingFlags.NonPublic)!;
+  Assert(clearWord.Visibility == Visibility.Collapsed, "Clear button hidden without typed text");
+  wordField.SetValue(keyboard,"leftover");
+  typeof(MainWindow).GetMethod("UpdateWordText",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(keyboard,null);
+  Assert(clearWord.Visibility == Visibility.Visible, "Clear button shown with typed text");
+  clearWord.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+  Assert((string)wordField.GetValue(keyboard)! == "" && clearWord.Visibility == Visibility.Collapsed
+   && ((TextBlock)keyboard.FindName("WordText")).Text == "On-Screen Keyboard", "Clear button removes typed text");
   var keyRows=(Grid)keyboard.FindName("KeyRows");
   var firstKey=Buttons(keyRows).First();
   var originalPosition=firstKey.PointToScreen(new Point(0,0));
@@ -151,7 +160,6 @@ class Check {
   var keyboardVault=(Vault)typeof(MainWindow).GetField("_vault",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(keyboard)!;
   var testSuggestion=new VaultItem { Name="floating-test-keyword", Value="dummy-test-value" };
   keyboardVault.Items.Add(testSuggestion);
-  var wordField=typeof(MainWindow).GetField("_word",BindingFlags.Instance|BindingFlags.NonPublic)!;
   wordField.SetValue(keyboard,"floating-test");
   var showSuggestions=typeof(MainWindow).GetMethod("ShowSuggestions",BindingFlags.Instance|BindingFlags.NonPublic)!;
   showSuggestions.Invoke(keyboard,null);
